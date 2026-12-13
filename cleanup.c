@@ -6,7 +6,7 @@
 /*   By: rafhovha <marvin@42.fr>                    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/09 15:52:16 by rafhovha          #+#    #+#             */
-/*   Updated: 2026/12/09 15:58:09 by rafhovha         ###   ########.fr       */
+/*   Updated: 2026/12/13 14:10:29 by rafhovha         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,7 +14,7 @@
 
 void	cleanup(t_sim *sim)
 {
-	int i;
+	int	i;
 
 	i = 0;
 	while (i < sim->dinit)
