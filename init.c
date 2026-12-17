@@ -5,31 +5,29 @@
 /*                                                    +:+ +:+         +:+     */
 /*   By: rafhovha <marvin@42.fr>                    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/12/09 15:56:08 by rafhovha          #+#    #+#             */
-/*   Updated: 2026/12/09 17:09:15 by rafhovha         ###   ########.fr       */
+/*   Created: 2026/12/17 16:00:44 by rafhovha          #+#    #+#             */
+/*   Updated: 2026/12/17 16:00:46 by rafhovha         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "codexion.h"
 
-static int	init_one_dongle(t_dongle *d)
+static int	init_sync(t_sim *sim)
 {
-	d->busy = 0;
-	d->available_at = 0;
-	d->seq = 0;
-	if (!heap_init(&d->queue, 2))
+	if (pthread_mutex_init(&sim->mtx, NULL) != 0)
 		return (0);
-	if (pthread_mutex_init(&d->mtx, NULL) != 0)
+	if (pthread_mutex_init(&sim->sched_mtx, NULL) != 0)
 	{
-		free(d->queue.data);
+		pthread_mutex_destroy(&sim->mtx);
 		return (0);
 	}
-	if (pthread_cond_init(&d->cond, NULL) != 0)
+	if (pthread_cond_init(&sim->sched_cond, NULL) != 0)
 	{
-		pthread_mutex_destroy(&d->mtx);
-		free(d->queue.data);
+		pthread_mutex_destroy(&sim->mtx);
+		pthread_mutex_destroy(&sim->sched_mtx);
 		return (0);
 	}
+	sim->sinit = 1;
 	return (1);
 }
 
@@ -43,7 +41,9 @@ static int	init_dongles(t_sim *sim)
 	i = 0;
 	while (i < sim->cfg.n)
 	{
-		if (!init_one_dongle(&sim->dongles[i]))
+		sim->dongles[i].busy = 0;
+		sim->dongles[i].available_at = 0;
+		if (!heap_init(&sim->dongles[i].queue, 2))
 			return (0);
 		sim->dinit++;
 		i++;
@@ -54,23 +54,14 @@ static int	init_dongles(t_sim *sim)
 static void	fill_coder(t_sim *sim, int i)
 {
 	t_coder	*c;
-	int		l;
-	int		r;
 
 	c = &sim->coders[i];
-	l = i;
-	r = (i + 1) % sim->cfg.n;
 	c->id = i + 1;
 	c->compiles = 0;
 	c->last_start = sim->start;
 	c->sim = sim;
-	c->first = &sim->dongles[l];
-	c->second = &sim->dongles[r];
-	if (l > r)
-	{
-		c->first = &sim->dongles[r];
-		c->second = &sim->dongles[l];
-	}
+	c->left = &sim->dongles[i];
+	c->right = &sim->dongles[(i + 1) % sim->cfg.n];
 }
 
 static int	init_coders(t_sim *sim)
@@ -94,7 +85,7 @@ static int	init_coders(t_sim *sim)
 
 int	init_sim(t_sim *sim)
 {
-	if (pthread_mutex_init(&sim->mtx, NULL) != 0)
+	if (!init_sync(sim))
 		return (0);
 	sim->start = now_ms();
 	if (!init_dongles(sim) || !init_coders(sim))

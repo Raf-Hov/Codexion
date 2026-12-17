@@ -5,8 +5,8 @@
 /*                                                    +:+ +:+         +:+     */
 /*   By: rafhovha <marvin@42.fr>                    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/12/09 15:52:36 by rafhovha          #+#    #+#             */
-/*   Updated: 2026/12/09 17:16:08 by rafhovha         ###   ########.fr       */
+/*   Created: 2026/12/17 16:00:12 by rafhovha          #+#    #+#             */
+/*   Updated: 2026/12/17 16:00:19 by rafhovha         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -24,14 +24,9 @@ long	get_deadline(t_coder *c)
 
 static int	grab_both(t_coder *c)
 {
-	if (!take_dongle(c, c->first))
+	if (!acquire(c))
 		return (0);
 	log_state(c, "has taken a dongle");
-	if (!take_dongle(c, c->second))
-	{
-		release_dongle(c, c->first);
-		return (0);
-	}
 	log_state(c, "has taken a dongle");
 	return (1);
 }
@@ -46,14 +41,12 @@ static void	do_compile(t_coder *c)
 	pthread_mutex_lock(&c->mtx);
 	c->compiles++;
 	pthread_mutex_unlock(&c->mtx);
-	release_dongle(c, c->first);
-	release_dongle(c, c->second);
+	release_both(c);
 }
 
 static void	lone_coder(t_coder *c)
 {
-	if (take_dongle(c, c->first))
-		log_state(c, "has taken a dongle");
+	log_state(c, "has taken a dongle");
 	while (!is_stopped(c->sim))
 		usleep(500);
 }

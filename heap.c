@@ -5,8 +5,8 @@
 /*                                                    +:+ +:+         +:+     */
 /*   By: rafhovha <marvin@42.fr>                    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/12/09 15:53:53 by rafhovha          #+#    #+#             */
-/*   Updated: 2026/12/09 17:10:29 by rafhovha         ###   ########.fr       */
+/*   Created: 2026/12/17 16:00:34 by rafhovha          #+#    #+#             */
+/*   Updated: 2026/12/17 16:00:36 by rafhovha         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -30,7 +30,21 @@ static void	swap_req(t_req *a, t_req *b)
 	*b = tmp;
 }
 
-static void	sift_down(t_heap *h, int i)
+void	sift_up(t_heap *h, int i)
+{
+	int	p;
+
+	while (i > 0)
+	{
+		p = (i - 1) / 2;
+		if (!req_less(&h->data[i], &h->data[p]))
+			break ;
+		swap_req(&h->data[i], &h->data[p]);
+		i = p;
+	}
+}
+
+void	sift_down(t_heap *h, int i)
 {
 	int	l;
 	int	m;
@@ -52,31 +66,9 @@ static void	sift_down(t_heap *h, int i)
 
 void	heap_push(t_heap *h, t_req req)
 {
-	int	i;
-	int	p;
-
 	if (h->size >= h->cap)
 		return ;
-	i = h->size;
+	h->data[h->size] = req;
 	h->size++;
-	h->data[i] = req;
-	while (i > 0)
-	{
-		p = (i - 1) / 2;
-		if (!req_less(&h->data[i], &h->data[p]))
-			break ;
-		swap_req(&h->data[i], &h->data[p]);
-		i = p;
-	}
-}
-
-t_req	heap_pop(t_heap *h)
-{
-	t_req	top;
-
-	top = h->data[0];
-	h->size--;
-	h->data[0] = h->data[h->size];
-	sift_down(h, 0);
-	return (top);
+	sift_up(h, h->size - 1);
 }

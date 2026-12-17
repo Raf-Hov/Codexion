@@ -5,8 +5,8 @@
 /*                                                    +:+ +:+         +:+     */
 /*   By: rafhovha <marvin@42.fr>                    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/12/09 16:03:52 by rafhovha          #+#    #+#             */
-/*   Updated: 2026/12/09 16:05:19 by rafhovha         ###   ########.fr       */
+/*   Created: 2026/12/17 16:01:06 by rafhovha          #+#    #+#             */
+/*   Updated: 2026/12/17 16:01:07 by rafhovha         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,16 +14,9 @@
 
 void	wake_all(t_sim *sim)
 {
-	int	i;
-
-	i = 0;
-	while (i < sim->cfg.n)
-	{
-		pthread_mutex_lock(&sim->dongles[i].mtx);
-		pthread_cond_broadcast(&sim->dongles[i].cond);
-		pthread_mutex_unlock(&sim->dongles[i].mtx);
-		i++;
-	}
+	pthread_mutex_lock(&sim->sched_mtx);
+	pthread_cond_broadcast(&sim->sched_cond);
+	pthread_mutex_unlock(&sim->sched_mtx);
 }
 
 void	stop_sim(t_sim *sim)

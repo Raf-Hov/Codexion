@@ -5,8 +5,8 @@
 /*                                                    +:+ +:+         +:+     */
 /*   By: rafhovha <marvin@42.fr>                    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/12/09 15:52:16 by rafhovha          #+#    #+#             */
-/*   Updated: 2026/12/13 14:10:29 by rafhovha         ###   ########.fr       */
+/*   Created: 2026/12/17 16:00:05 by rafhovha          #+#    #+#             */
+/*   Updated: 2026/12/17 16:00:06 by rafhovha         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -19,8 +19,6 @@ void	cleanup(t_sim *sim)
 	i = 0;
 	while (i < sim->dinit)
 	{
-		pthread_mutex_destroy(&sim->dongles[i].mtx);
-		pthread_cond_destroy(&sim->dongles[i].cond);
 		free(sim->dongles[i].queue.data);
 		i++;
 	}
@@ -32,5 +30,10 @@ void	cleanup(t_sim *sim)
 	}
 	free(sim->dongles);
 	free(sim->coders);
-	pthread_mutex_destroy(&sim->mtx);
+	if (sim->sinit)
+	{
+		pthread_mutex_destroy(&sim->mtx);
+		pthread_mutex_destroy(&sim->sched_mtx);
+		pthread_cond_destroy(&sim->sched_cond);
+	}
 }

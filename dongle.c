@@ -5,69 +5,74 @@
 /*                                                    +:+ +:+         +:+     */
 /*   By: rafhovha <marvin@42.fr>                    +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/12/09 15:53:02 by rafhovha          #+#    #+#             */
-/*   Updated: 2026/12/09 17:12:04 by rafhovha         ###   ########.fr       */
+/*   Created: 2026/12/17 16:00:29 by rafhovha          #+#    #+#             */
+/*   Updated: 2026/12/17 16:00:30 by rafhovha         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "codexion.h"
 
-static	int	can_take(t_dongle *d, int id)
+static int	ready(t_coder *c)
 {
-	return (d->queue.size > 0 && d->queue.data[0].id == id && !d->busy);
+	long	now;
+
+	now = now_ms();
+	return (!c->left->busy && !c->right->busy
+		&& now >= c->left->available_at && now >= c->right->available_at);
 }
 
-static	void	wait_until(t_dongle *d, long abs_ms)
+static int	blocked_by(t_sim *s, t_dongle *d, t_coder *me)
 {
-	struct timespec	ts;
+	t_coder	*w;
 
-	ts.tv_sec = abs_ms / 1000;
-	ts.tv_nsec = (abs_ms % 1000) * 1000000L;
-	pthread_cond_timedwait(&d->cond, &d->mtx, &ts);
+	if (d->queue.size == 0)
+		return (0);
+	w = &s->coders[d->queue.data[0].id - 1];
+	if (w == me)
+		return (0);
+	return (runnable(s, w));
 }
 
-static int	try_take(t_dongle *d, int id)
+int	runnable(t_sim *s, t_coder *c)
 {
-	if (!can_take(d, id))
-	{
-		pthread_cond_wait(&d->cond, &d->mtx);
+	if (!ready(c))
 		return (0);
-	}
-	if (now_ms() < d->available_at)
-	{
-		wait_until(d, d->available_at);
+	if (blocked_by(s, c->left, c) || blocked_by(s, c->right, c))
 		return (0);
-	}
-	heap_pop(&d->queue);
-	d->busy = 1;
 	return (1);
 }
 
-int	take_dongle(t_coder *c, t_dongle *d)
+static long	next_expiry(t_sim *s)
 {
-	t_req	req;
-	int		got;
+	long	now;
+	long	next;
+	int		i;
 
-	req.id = c->id;
-	req.key = 0;
-	if (c->sim->cfg.sched == EDF)
-		req.key = get_deadline(c);
-	pthread_mutex_lock(&d->mtx);
-	req.seq = d->seq;
-	d->seq++;
-	heap_push(&d->queue, req);
-	got = 0;
-	while (!got && !is_stopped(c->sim))
-		got = try_take(d, c->id);
-	pthread_mutex_unlock(&d->mtx);
-	return (got);
+	now = now_ms();
+	next = 0;
+	i = 0;
+	while (i < s->cfg.n)
+	{
+		if (s->dongles[i].available_at > now
+			&& (next == 0 || s->dongles[i].available_at < next))
+			next = s->dongles[i].available_at;
+		i++;
+	}
+	return (next);
 }
 
-void	release_dongle(t_coder *c, t_dongle *d)
+void	wait_event(t_sim *s)
 {
-	pthread_mutex_lock(&d->mtx);
-	d->busy = 0;
-	d->available_at = now_ms() + c->sim->cfg.cooldown;
-	pthread_cond_broadcast(&d->cond);
-	pthread_mutex_unlock(&d->mtx);
+	struct timespec	ts;
+	long			next;
+
+	next = next_expiry(s);
+	if (next == 0)
+	{
+		pthread_cond_wait(&s->sched_cond, &s->sched_mtx);
+		return ;
+	}
+	ts.tv_sec = next / 1000;
+	ts.tv_nsec = (next % 1000) * 1000000L;
+	pthread_cond_timedwait(&s->sched_cond, &s->sched_mtx, &ts);
 }
